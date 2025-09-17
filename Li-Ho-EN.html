@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LiHo! | Learning Hokkien</title>
+  <style>
+    body, html { margin:0; padding:0; height:100%; overflow:hidden; background:black; }
+    #cover {
+      position:absolute; width:100%; height:100%; display:flex; justify-content:center; align-items:center;
+      background-color:#ffffff; opacity:1; transition: opacity 1s ease; z-index:10;
+    }
+    #cover img { max-width:80%; max-height:80%; animation: scaleUp 1s forwards; }
+    @keyframes scaleUp { 0% { transform:scale(0) } 100% { transform:scale(1) } }
+    #gameCanvas { display:block; margin:0; cursor:pointer; width:100%; height:100%; object-fit:cover; }
+  </style>
+</head>
+<body>
+  <!-- Logo intro -->
+  <div id="cover" onclick="startAnimation()">
+    <img src="Logo.svg" alt="Logo Permainan" />
+  </div>
+
+  <!-- BGM tanpa autoplay -->
+  <audio id="bgm" src="Li-Ho.mp3" loop></audio>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let backgroundImage = new Image();
+    let isImageLoaded = false;
+
+    const buttons = {
+      play:     { x: 0.409, y: 0.486, width: 0.195, height: 0.148 },
+      settings: { x: 0.436, y: 0.666, width: 0.144, height: 0.109 },
+      exit:     { x: 0.435, y: 0.806, width: 0.144, height: 0.109 }
+    };
+
+    // Jalankan BGM otomatis setelah halaman load
+    window.addEventListener("load", () => {
+      const bgm = document.getElementById("bgm");
+      bgm.volume = 100;
+      bgm.play().catch(err => {
+        console.log("Autoplay gagal:", err);
+      });
+    });
+
+    function startAnimation() {
+      const cover = document.getElementById('cover');
+      cover.style.opacity = '0';
+      setTimeout(() => {
+        cover.style.display = 'none';
+        resizeCanvas();
+      }, 1000);
+    }
+
+    function resizeCanvas() {
+      const container = canvas.parentElement;
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+      if (isImageLoaded) drawGame();
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(backgroundImage, 0, 0, canvas.width, canvas.height);
+    }
+
+    function getClickedButton(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const canvasX = (x - rect.left) * scaleX;
+      const canvasY = (y - rect.top) * scaleY;
+      const relX = canvasX / canvas.width;
+      const relY = canvasY / canvas.height;
+      for (const [name, btn] of Object.entries(buttons)) {
+        if (relX >= btn.x && relX <= btn.x + btn.width &&
+            relY >= btn.y && relY <= btn.y + btn.height) return name;
+      }
+      return null;
+    }
+
+    function startGame(){ window.location.href = 'Categories.html'; }
+    function showSettings(){ window.location.href = 'Setting.html'; }
+    function exitGame(){
+      if (confirm("Are you sure?")) alert("Thank you for playing! 再見 (Zài jiàn)!");
+    }
+
+    canvas.addEventListener('click', e=>{
+      const clicked = getClickedButton(e.clientX, e.clientY);
+      if (clicked === 'play') startGame();
+      if (clicked === 'settings') showSettings();
+      if (clicked === 'exit') exitGame();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    backgroundImage.onload = ()=>{ isImageLoaded = true; resizeCanvas(); };
+    backgroundImage.src = 'Mainmenu.svg';
+  </script>
+</body>
+</html>

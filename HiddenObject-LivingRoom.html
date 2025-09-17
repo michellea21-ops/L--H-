@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hidden Object | Living Room</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: Arial, sans-serif;
+      background: black;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: black;
+    }
+
+    .next-button {
+      position: absolute;
+      top: 2vh;
+      left: 5vw;
+      z-index: 20;
+      background: rgba(0, 150, 255, 0.9);
+      color: white;
+      border: 2px solid #333;
+      border-radius: 1em;
+      padding: 0.8em 1.5em;
+      cursor: pointer;
+      font-size: clamp(12px, 2vw, 18px);
+      font-weight: bold;
+      transition: all 0.3s ease;
+      display: none;
+    }
+    .next-button:hover {
+      background: rgba(0, 150, 255, 1);
+      transform: scale(1.05);
+    }
+
+    .score-display {
+      position: absolute;
+      top: 2vh;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(0, 150, 0, 0.8);
+      color: white;
+      border-radius: 1em;
+      padding: 0.8em 1.5em;
+      font-size: clamp(12px, 2vw, 18px);
+      font-weight: bold;
+    }
+
+    .button-container {
+      position: absolute;
+      bottom: 2vh;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 2vw;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 90vw;
+      z-index: 25;
+    }
+
+    .action-button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.3s ease;
+    }
+    .action-button:hover {
+      transform: scale(1.05);
+    }
+    .action-button img {
+      width: clamp(200px, 15vw, 300px);
+      height: auto;
+    }
+
+    /* Tombol X exit */
+    #exitButton {
+      position: absolute;
+      top: 2vh;
+      right: 2vw;
+      z-index: 30;
+      font-size: clamp(20px, 3vw, 30px);
+      color: white;
+      background: rgba(255, 168, 168, 0.7);
+      border-radius: 30%;
+      width: 2.5em;
+      height: 2.5em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    #exitButton:hover {
+      background: rgba(255, 0, 0, 1);
+      transform: scale(1.1);
+    }
+  </style>
+</head>
+<body>
+  <div id="exitButton" onclick="exitToMainMenu()">✖</div>
+  <div class="next-button" id="nextButton" onclick="goToNextLevel()">Next Room →</div>
+  <div class="score-display" id="score">Score: 0/3</div>
+
+  <canvas id="gameCanvas"></canvas>
+  <div class="button-container" id="buttonContainer"></div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let backgroundImage = new Image();
+    let isImageLoaded = false;
+    let score = 0;
+    const targetScore = 3;
+    let correctObjects = new Set();
+
+    const objects = {
+      "window":  { x: 0.05, y: 0.055, width: 0.18, height: 0.45, name: "窗戶 (chhiⁿ-hòo)" },
+      "picture": { x: 0.3, y: 0.16, width: 0.15, height: 0.2, name: "相片 (siòng-phìⁿ)" },
+      "clock":   { x: 0.58, y: 0.13,  width: 0.12, height: 0.23, name: "時鐘 (sî-cheng)" },
+      "lamp":    { x: 0.82, y: 0.25, width: 0.1, height: 0.6,  name: "燈 (teng)" },
+      "drawer":  { x: 0.095,y: 0.55, width: 0.22, height: 0.25, name: "抽屜 (thiu-tî)" },
+      "sofa":    { x: 0.32, y: 0.45, width: 0.37, height: 0.35, name: "沙發 (soa-hoat)" },
+      "speaker": { x: 0.69, y: 0.43, width: 0.12, height: 0.38, name: "喇叭 (lah-pa)" },
+      "rug":     { x: 0.25, y: 0.76, width: 0.5, height: 0.25, name: "地毯 (tōe-thàⁿ)" },
+      "wall":    { x: 0,    y: 0,    width: 1,   height: 0.75, name: "壁 (piahⁿ)" },
+      "floor":   { x: 0,    y: 0.75, width: 1,   height: 0.25, name: "地板 (tē-pán)" },
+    };
+
+    const hokkienWords = [
+      { hokkien: "窗戶 (chhiⁿ-hòo)", audio: "House-1/窗戶 (chhiⁿ-hòo).mp3", svg: "House-1/窗戶 (chhiⁿ-hòo).svg" },
+      { hokkien: "相片 (siòng-phìⁿ)", audio: "House-1/相片 (siòng-phìⁿ).mp3", svg: "House-1/相片 (siòng-phìⁿ).svg" },
+      { hokkien: "時鐘 (sî-cheng)", audio: "House-1/時鐘 (sî-cheng).mp3", svg: "House-1/時鐘 (sî-cheng).svg" },
+      { hokkien: "燈 (teng)", audio: "House-1/燈 (teng).mp3", svg: "House-1/燈 (teng).svg" },
+      { hokkien: "抽屜 (thiu-tî)", audio: "House-1/抽屜 (thiu-tî).mp3", svg: "House-1/抽屜 (thiu-tî).svg" },
+      { hokkien: "沙發 (soa-hoat)", audio: "House-1/沙發 (soa-hoat).mp3", svg: "House-1/沙發 (soa-hoat).svg" },
+      { hokkien: "喇叭 (lah-pa)", audio: "House-1/喇叭 (lah-pa).mp3", svg: "House-1/喇叭 (lah-pa).svg" },
+      { hokkien: "地毯 (tōe-thàⁿ)", audio: "House-1/地毯 (tōe-thàⁿ).m4a", svg: "House-1/地毯 (tōe-thàⁿ).svg" },
+      { hokkien: "壁 (piahⁿ)", audio: "House-1/壁 (piahⁿ).mp3", svg: "House-1/壁 (piahⁿ).svg" },
+      { hokkien: "地板 (tē-pán)", audio: "House-1/地板 (tē-pán).mp3", svg: "House-1/地板 (tē-pán).svg" },
+    ];
+
+    let selectedWords = [];
+    function createActionButtons() {
+      const buttonContainer = document.getElementById('buttonContainer');
+      selectedWords = [];
+
+      while (selectedWords.length < 3) {
+        const randomIndex = Math.floor(Math.random() * hokkienWords.length);
+        const word = hokkienWords[randomIndex];
+        if (!selectedWords.includes(word)) selectedWords.push(word);
+      }
+
+      buttonContainer.innerHTML = '';
+      selectedWords.forEach(word => {
+        const button = document.createElement('div');
+        button.className = 'action-button';
+        button.innerHTML = `<img src="${word.svg}" alt="${word.hokkien}">`;
+        button.onclick = () => playAudio(word.audio);
+        buttonContainer.appendChild(button);
+      });
+    }
+
+    function playAudio(audioSrc) {
+      const audio = new Audio(audioSrc);
+      audio.play();
+    }
+
+    // Hover pointer di semua objek
+    canvas.addEventListener('mousemove', (event) => {
+      if (!isImageLoaded) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const { drawX, drawY, drawWidth, drawHeight } = currentDrawInfo;
+      const relX = (x - drawX) / drawWidth;
+      const relY = (y - drawY) / drawHeight;
+
+      let hovering = false;
+      for (const key in objects) {
+        const obj = objects[key];
+        if (relX >= obj.x && relX <= obj.x + obj.width &&
+            relY >= obj.y && relY <= obj.y + obj.height) {
+          hovering = true;
+          break;
+        }
+      }
+      canvas.style.cursor = hovering ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (event) => {
+      if (!isImageLoaded) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const { drawX, drawY, drawWidth, drawHeight } = currentDrawInfo;
+      const relX = (x - drawX) / drawWidth;
+      const relY = (y - drawY) / drawHeight;
+
+      for (const key in objects) {
+        const obj = objects[key];
+        if (selectedWords.some(word => word.hokkien === obj.name) &&
+            relX >= obj.x && relX <= obj.x + obj.width &&
+            relY >= obj.y && relY <= obj.y + obj.height &&
+            !correctObjects.has(key)) {
+          score++;
+          correctObjects.add(key);
+          updateScore();
+          if (score >= targetScore) document.getElementById('nextButton').style.display = 'block';
+          break;
+        }
+      }
+    });
+
+    function updateScore() {
+      document.getElementById('score').innerText = `Score: ${score}/${targetScore}`;
+      drawGame();
+    }
+
+    function goToNextLevel() {
+      if (score >= targetScore) window.location.href = 'HiddenObject-Bedroom.html';
+    }
+
+    function exitToMainMenu() {
+      window.location.href = 'Li-Ho-EN.html';
+    }
+
+    backgroundImage.onload = function() {
+      isImageLoaded = true;
+      resizeCanvas();
+    };
+    backgroundImage.src = 'House-1/1.jpg';
+
+    let currentDrawInfo = {};
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (isImageLoaded) drawGame();
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const aspectRatio = backgroundImage.width / backgroundImage.height;
+      let drawWidth, drawHeight, drawX, drawY;
+
+      if (canvas.width / canvas.height > aspectRatio) {
+        drawHeight = canvas.height;
+        drawWidth = drawHeight * aspectRatio;
+        drawX = (canvas.width - drawWidth) / 2;
+        drawY = 0;
+      } else {
+        drawWidth = canvas.width;
+        drawHeight = drawWidth / aspectRatio;
+        drawX = 0;
+        drawY = (canvas.height - drawHeight) / 2;
+      }
+
+      ctx.drawImage(backgroundImage, drawX, drawY, drawWidth, drawHeight);
+      currentDrawInfo = { drawX, drawY, drawWidth, drawHeight };
+
+      for (const key of correctObjects) {
+        const obj = objects[key];
+        const objX = drawX + drawWidth * obj.x;
+        const objY = drawY + drawHeight * obj.y;
+        const objW = drawWidth * obj.width;
+        const objH = drawHeight * obj.height;
+
+        ctx.strokeStyle = "lime";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(objX, objY, objW, objH);
+
+        ctx.font = `${Math.floor(objH * 0.4)}px Arial`;
+        ctx.fillStyle = "lime";
+        ctx.fillText("✔", objX + objW - objH * 0.4, objY + objH * 0.4);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      resizeCanvas();
+      updateScore();
+      createActionButtons();
+    });
+    window.addEventListener('resize', resizeCanvas);
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
